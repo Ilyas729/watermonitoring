@@ -1,0 +1,28 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  SYS("ГидроМонитор<br/>SaaS мониторинга качества воды<br/>(4 микросервиса + шлюз + портал)")
+  style SYS fill:#E9EEF3,stroke:#4C6EF5,stroke-width:2px
+
+  subgraph humans["Пользователи"]
+    P1("Владелец / оператор /<br/>наблюдатель организации")
+    P2("Оператор платформы")
+  end
+  subgraph devices["Устройства"]
+    D1("Станции: датчики pH,<br/>мутности, O₂, EC, t")
+    D2("Имитатор (прогоны)")
+  end
+  subgraph infra["Инфраструктура"]
+    I1("Prometheus")
+    I2("Grafana")
+    I3("Резервное копирование<br/>(pg_dump / restore)")
+  end
+
+  P1 -- "HTTPS: портал, API /api/v1<br/>(JWT RS256)" --> SYS
+  P2 -- "панель /operator" --> SYS
+  D1 -- "REST: POST /api/v1/ingest<br/>X-Station-Token" --> SYS
+  D2 -- "REST: нагрузочные прогоны,<br/>пакеты device" --> SYS
+  SYS -- "/metrics" --> I1
+  I1 -- "метрики" --> I2
+  SYS -- "pg_dump -Fc" --> I3
+  I3 -- "pg_restore" --> SYS
+  SYS -- "XLSX/PDF отчёты,<br/>CSV аудита" --> P1

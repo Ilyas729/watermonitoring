@@ -1,0 +1,16 @@
+**/__pycache__
+**/*.pyc
+.venv
+.git
+.github
+.pytest_cache
+.ruff_cache
+*.egg-info
+var/
+docs/results/stage3_benchmark.json
+env
+.env
+*.dump
+portal/node_modules
+portal/dist
+*.md

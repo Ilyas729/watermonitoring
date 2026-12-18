@@ -1,0 +1,25 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  subgraph schema_orgs["СХЕМА orgs (роль orgs_app, строгий RLS)"]
+    ORG("organizations<br/>name, slug, tariff free|pro,<br/>settings, deleted_at")
+    USR("users<br/>email UNIQUE, scrypt-хэш,<br/>is_operator, email_verified_at")
+    MEM("memberships<br/>UNIQUE(org_id, user_id),<br/>role owner|operator|viewer")
+    INV("invites<br/>SHA-256 токена, TTL 7 сут")
+    APIK("api_keys<br/>префикс, SHA-256,<br/>last_used_at, revoked_at")
+    ALOG("audit_log<br/>append-only: UPDATE/DELETE отозваны")
+    PAUD("platform_audit<br/>действия оператора платформы,<br/>вне RLS")
+    style PAUD fill:#FFF7ED,stroke:#D97706
+  end
+  subgraph schema_auth["СХЕМА auth (контекст orgs)"]
+    SES("sessions<br/>refresh_hash UNIQUE, family_id,<br/>rotated_from, expires_at 30 сут")
+    KEYS("keys<br/>kid, RSA PEM RS256,<br/>active")
+    ETOK("email_tokens<br/>verify/reset, одноразовые,<br/>TTL 24 ч / 1 ч")
+  end
+  USR --> MEM --> ORG
+  ORG --> INV
+  USR --> ALOG
+  USR --> PAUD
+  ORG --> APIK
+  SES -. family .-> SES
+  KEYS -- "подпись JWT<br/>GET /api/v1/auth/jwks" --> ORG
+  ETOK --> USR

@@ -1,0 +1,16 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  A["Цикл telemetry (раз в час)"] --> B["GET /internal/orgs<br/>(X-Internal-Token)"]
+  B -- "orgs недоступен" --> B2["пропуск прохода<br/>(fallback: горизонт 90 сут)"]
+  B -- "список организаций" --> C
+  subgraph loop["Для каждой организации"]
+    C["horizon = now − retention_days(план)<br/>Free 30 / Pro 90 сут"]
+    C --> D["SET LOCAL app.org_id<br/>(RLS — изоляция в джобе)"]
+    D --> E["DELETE FROM telemetry.points<br/>WHERE ctid IN (<br/>SELECT ctid WHERE ts < horizon<br/>LIMIT 20 000)"]
+    E --> F{"удалено = 20 000?"}
+    F -- "да" --> E
+    F -- "нет — порция последняя" --> G["COMMIT"]
+  end
+  G --> H["итог: удалено N точек (лог)"]
+  H --> I["DROP партиций за общим горизонтом 90 сут —<br/>страховка (целевая модель роста, §2)"]
+  style I fill:#F5F7FA,stroke:#CBD5E1

@@ -1,0 +1,21 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  subgraph schema_eq["СХЕМА equipment (роль equipment_app, RLS)"]
+    ST("stations<br/>UNIQUE(org_id, code), status,<br/>expected_interval_s,<br/>normative_profile §9,<br/>rules_applied / pending_rules")
+    PRM("parameters<br/>UNIQUE(station_id, code), unit,<br/>min/max — ФИЗИЧЕСКИЙ диапазон<br/>(pH 0–14, не норматив)")
+    DK("device_keys<br/>key_prefix, SHA-256 UNIQUE,<br/>status active|grace|revoked,<br/>grace_until 72 ч, last_used_at")
+    style DK fill:#EFF6FF,stroke:#3B82F6
+  end
+  subgraph funcs["SECURITY DEFINER"]
+    F1("find_device_by_key<br/>матчит только active/grace,<br/>возвращает станцию+параметры+org")
+    F2("station_params_def<br/>для резолва приёма")
+  end
+  ST --> PRM
+  ST --> DK
+  DK --> F1
+  ST --> F2
+  F1 -. "кэш 15 с / −2 с" .-> ST
+  subgraph note["Контракт §10.3"]
+    BULK("POST /internal/data/rules/bulk<br/>идемпотентный replace;<br/>отказ → pending_rules + кнопка повтора")
+  end
+  ST --> BULK

@@ -1,0 +1,20 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  A("Запрос окна t_from..t_to<br/>(ISO-8601: Z, %2B, сырой +)") --> B{"окно ≤ 366 сут?<br/>from < to?"}
+  B -- "нет" --> X1["422 bad_window"]
+  B -- "да" --> C["Кламп к горизонту ретенции плана:<br/>Free 30 / Pro 90 сут (§6)"]
+  C --> D["Правая граница ИСКЛЮЧЕНА:<br/>ts >= from AND ts < to (§22/J-18)"]
+  D --> E{"бакет"}
+  E -- "часовые и мельче" --> F["сетка эпох:<br/>to_timestamp(floor(epoch/bs)·bs)"]
+  E -- "суточные и крупнее" --> G["календарь МСК:<br/>date_trunc('day', ts AT TIME ZONE 'Europe/Moscow')"]
+  F --> H["Агрегаты: только quality='g'<br/>AND source='device' (§19.7)"]
+  G --> H
+  H --> I{"точек на параметр<br/>> 2000 (J-4)?"}
+  I -- "да" --> J["автоукрупнение шага<br/>(1→2→5→15→30 мин → час → 6ч → 12ч → сутки)"]
+  I -- "нет" --> K["сырьё как есть"]
+  J --> L["Полнота: АКТИВНОЕ окно станции<br/>= пересечение с created_at..disabled_at"]
+  K --> L
+  L --> M["expected = active_seconds / expected_interval_s<br/>received = count(points) device-only"]
+  M --> N{"expected = 0<br/>и received > 0?"}
+  N -- "да" --> O["полнота 1.000 — вырожденный случай<br/>(помечается, §16)"]
+  N -- "нет" --> P["полнота = min(1, received/expected)"]

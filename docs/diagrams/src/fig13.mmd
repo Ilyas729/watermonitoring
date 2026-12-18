@@ -1,0 +1,27 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+sequenceDiagram
+  autonumber
+  participant O as Владелец/оператор
+  participant E as equipment :8001
+  participant DB as device_keys
+  participant T as telemetry :8002
+  O->>E: POST /stations/{id}/keys (ротация)
+  E->>DB: старый ключ: status='grace',<br/>grace_until = now() + 72 ч
+  E->>DB: новый ключ: status='active'<br/>(SHA-256, показан один раз)
+  E-->>O: {device_key} — сохраните
+  loop каждый пакет станции
+    T->>E: resolve(новый ключ)
+    E-->>T: 200 (active)
+    T->>E: resolve(старый ключ)
+    E-->>T: 200 (grace — работает до истечения)
+  end
+  alt grace_until истёк
+    E-->>T: 404 → 401 bad_station_token<br/>(окно ≤ 15 с, кэш резолва)
+  else владелец отзывает до истечения
+    O->>E: DELETE /stations/{id}/keys/{id}
+    E->>DB: status='revoked', revoked_at
+    E->>E: sweeper гасит просроченные grace
+    T->>E: resolve(старый)
+    E-->>T: 404 → 401
+  end
+  Note over T,DB: приём со старым ключом в grace не перезаписывает<br/>точки нового: PK (parameter_id, ts) — upsert семантика

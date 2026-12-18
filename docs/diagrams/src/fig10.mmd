@@ -1,0 +1,25 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+stateDiagram-v2
+  direction LR
+  [*] --> Норма
+  Норма --> Накопление : значение за порогом<br/>(between — оба края)
+  Норма --> Норма : значение в норме
+  Накопление --> Норма : возврат до порога<br/>до накопления duration
+  Накопление --> ЭпизодОткрыт : непрерывное превышение<br/>≥ duration_sec
+  ЭпизодОткрыт --> ОжиданиеЗакрытия : значение вернулось<br/>в норму (порог − гистерезис 5 %)
+  ОжиданиеЗакрытия --> ЭпизодОткрыт : новое превышение<br/>до close_delay — удержание не набрано
+  ОжиданиеЗакрытия --> ЭпизодЗакрыт : в норме<br/>≥ close_delay_sec
+  ЭпизодОткрыт --> ЭпизодОткрыт : пропуск связи — НЕ норма:<br/>событие не закрывается (rule_state.last_ts)
+  ЭпизодЗакрыт --> [*]
+  note right of Накопление
+    Исключены из оценки (§19.7):
+    quality='s' (out_of_range),
+    source='sandbox',
+    is_backfill (ts старше 2×poll_interval)
+    Снимок события: сторона, пороги,
+    экстремумы, exceed_seconds
+  end note
+  note right of ЭпизодОткрыт
+    rule_state переживает границу пачки
+    и рестарт процесса приёма (§16)
+  end note

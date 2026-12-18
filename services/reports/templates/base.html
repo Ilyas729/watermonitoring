@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>{% include "report.css" %}</style>
+</head>
+<body>
+<header class="doc-header">
+    <div class="brand">ГидроМонитор</div>
+    <div class="doc-title">{{ title }}</div>
+    <div class="meta">
+        <div>Организация: <b>{{ org_name }}</b>{% if org_tariff %} · тариф {{ org_tariff }}{% endif %}</div>
+        {% block meta %}{% endblock %}
+        <div>Сформировано: {{ generated_at }}</div>
+    </div>
+</header>
+<main>
+    {% block content %}{% endblock %}
+</main>
+<footer class="doc-footer">
+    ГидроМонитор · автоматически сформированный отчёт · platform v1.0
+</footer>
+</body>
+</html>

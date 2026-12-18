@@ -1,0 +1,24 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+sequenceDiagram
+  autonumber
+  participant B as Браузер (SPA)
+  participant O as orgs :8000
+  participant K as auth.keys
+  participant S as auth.sessions
+  B->>O: POST /api/v1/auth/login (email, пароль)
+  O->>S: запись refresh-семейства (hash, family_id)
+  O->>K: активный kid → подпись
+  K-->>O: JWT access (RS256, kid, org, роль, 15 мин)
+  O-->>B: access (в памяти SPA) + refresh (httpOnly, 30 сут)
+  Note over B,K: сервисы кэшируют JWKS (GET /api/v1/auth/jwks) 5 мин
+  B->>O: запрос c Authorization: Bearer
+  O->>B: 200 (kid → публичный ключ, проверка подписи)
+  Note over B,S: Ротация refresh: каждый обмен выдаёт новый hash,<br/>rotated_from ведёт историю семейства
+  B->>O: POST /auth/refresh (refresh)
+  alt refresh уже использован (повтор)
+    O->>S: отзыв ВСЕГО семейства (revoked_at)
+    O-->>B: 401 token_expired — вход заново
+  else refresh валиден
+    O-->>B: новая пара токенов
+  end
+  Note over B,O: switch-org: проверка членства → новый access с org<br/>SSE-соединения закрываются и переподключаются (§7)

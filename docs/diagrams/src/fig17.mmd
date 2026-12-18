@@ -1,0 +1,26 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  P("push / pull_request") --> L
+  subgraph gates["Ворота (параллельно)"]
+    L["lint: ruff check ."]
+    SG["secrets-guard:<br/>tools/smoke/secrets_guard.py<br/>(PEM / .env / литералы — A2, ревизия 5)"]
+    style SG fill:#FFF7ED,stroke:#D97706
+  end
+  L --> T
+  SG --> T
+  subgraph tests["Матрица тестов (postgres:16.16)"]
+    T["5 наборов: common · orgs · equipment ·<br/>telemetry · reports<br/>каждый: 4 uvicorn-сервиса на реальных портах,<br/>RLS + матрица ролей по HTTP"]
+    T1["148 тестов (ревизия 5)"]
+  end
+  T --> B
+  subgraph build["Сборка образов"]
+    B["docker build app<br/>docker build gateway"]
+  end
+  B --> CS
+  B --> RS
+  subgraph smoke["Smoke"]
+    CS["compose-smoke:<br/>6 контейнеров, health/ready через шлюз,<br/>регистрация → логин → станция → приём<br/>→ ряд → отчёт → %PDF<br/>артефакты: логи"]
+    RS["restore-smoke:<br/>pg_dump → drop → pg_restore →<br/>контроль строк"]
+  end
+  CS --> OK(("зелёный"))
+  RS --> OK

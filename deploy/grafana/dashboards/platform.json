@@ -1,0 +1,89 @@
+{
+  "title": "ГидроМонитор — платформа",
+  "uid": "gidromonitor-platform",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Запросы в секунду по сервисам",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(platform_http_requests_total[1m]))",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Латентность p95 по сервисам",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(platform_http_request_seconds_sum[5m])) / sum by (service) (rate(platform_http_request_seconds_count[5m]))",
+          "legendFormat": "{{service}} (среднее)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Приём телеметрии (точек/с)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(telemetry_intake_points_total[1m]))",
+          "legendFormat": "принято"
+        },
+        {
+          "expr": "sum(rate(telemetry_intake_points_total{result=\"rejected\"}[1m]))",
+          "legendFormat": "отклонено"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Батчи приёма в секунду",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(telemetry_intake_batches_total[5m]))",
+          "legendFormat": "батчей/с"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Отчёты по типам (всего)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum by (kind) (reports_jobs_total)",
+          "legendFormat": "{{kind}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Ошибки HTTP (5xx) по сервисам",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(platform_http_requests_total{status=~\"5..\"}[5m]))",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    }
+  ]
+}

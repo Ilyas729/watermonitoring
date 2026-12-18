@@ -1,0 +1,22 @@
+# Точные версии (проверены локально на PostgreSQL 16.16 и в CI на postgres:16.16).
+fastapi==0.128.0
+uvicorn==0.44.0
+starlette==0.50.0
+SQLAlchemy==2.1.10
+psycopg==3.3.10
+psycopg-binary==3.3.10
+alembic==1.20.1
+pydantic==2.12.5
+pydantic-settings==2.13.1
+email-validator==2.3.0
+PyJWT==2.12.1
+cryptography==44.0.3
+httpx==0.28.1
+prometheus-client==0.24.1
+Jinja2==3.1.6
+weasyprint==68.0
+matplotlib==3.9.2
+openpyxl==3.1.5
+# Разработка и тесты
+pytest==9.0.2
+ruff==0.17.7

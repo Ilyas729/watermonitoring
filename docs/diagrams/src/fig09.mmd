@@ -1,0 +1,32 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+sequenceDiagram
+  autonumber
+  participant D as Станция / имитатор / песочница
+  participant G as Шлюз /api/v1/ingest
+  participant T as telemetry :8002 (intake.py)
+  participant E as equipment :8001
+  participant DB as PostgreSQL (RLS)
+  D->>G: POST /api/v1/ingest (X-Station-Token)
+  G->>T: проксирование
+  T->>T: пустой ключ → 401 station_token_required (до резолва)
+  T->>E: POST /internal/keys/resolve (SHA-256)
+  E-->>T: станция, org, параметры, интервал (кэш 15 с)
+  alt ключ неизвестен/отозван/истёк grace
+    E-->>T: 404 → 401 bad_station_token
+  end
+  T->>DB: SET LOCAL app.org_id (RLS)
+  T->>T: QC: значение вне физ. диапазона → quality='s'
+  T->>DB: квота сообщений (МСК):<br/>sum(new_points) за сутки
+  alt used + new > лимита плана
+    T-->>D: 429 quota_messages + Retry-After до полуночи МСК
+  end
+  T->>DB: INSERT points ON CONFLICT (parameter_id, ts)<br/>device: DO UPDATE · sandbox: DO NOTHING (§19.7)
+  T->>DB: INSERT intake_batches (new_points)
+  alt канал device (не песочница)
+    T->>DB: оценка правил в той же транзакции (§8):<br/>duration, гистерезис 5 %, close_delay
+    opt непрерывное превышение ≥ duration
+      T->>DB: INSERT threshold_events (снимок) + rule_state
+    end
+  end
+  T->>DB: COMMIT
+  T-->>D: 201 новые точки / 200 дубликат (квоту не расходует)

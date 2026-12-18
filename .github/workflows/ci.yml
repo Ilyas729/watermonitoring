@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  # 1. Линт и секрет-гард
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install ruff==0.17.7
+      - run: ruff check .
+
+  secrets-guard:
+    # A2 (ревизия 5, BASELINE §22 п. 31): падает при секретах в отслеживаемых
+    # файлах — приватные PEM, .env в дереве, литералы паролей вне allowlist.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: python tools/smoke/secrets_guard.py
+
+  # 2. Матрица тестов: 4 сервиса + общий блок (роли/соединения/быстрый старт)
+  # против postgres:16.16. Общий блок добавлен в ревизии 5: именно в нём жили
+  # четыре падающих теста с литеральными паролями (A1).
+  tests:
+    runs-on: ubuntu-latest
+    needs: [lint, secrets-guard]
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [orgs, equipment, telemetry, reports, common]
+    services:
+      postgres:
+        image: postgres:16.16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PYTEST_ADMIN_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      PYTEST_DB_NAME: platform_test
+      INTERNAL_TOKEN: test-internal-token
+      EMAIL_TRANSPORT: console
+      REPORTS_WORKER_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      # Pango/Cairo для WeasyPrint (нужно leg reports и не мешает остальным)
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends
+             libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libcairo2 fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - run: pip install -e . --no-deps
+      - name: pytest ${{ matrix.service }}
+        run: python -m pytest tests/${{ matrix.service }} -q --tb=short
+
+  # 3. Сборка образов (приложение + шлюз с порталом)
+  build:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t gidromonitor/app:ci .
+      - run: docker build -t gidromonitor/gateway:ci -f deploy/gateway/Dockerfile .
+
+  # 4. compose-smoke: 6 контейнеров, health/ready через шлюз, сквозной сценарий
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v5
+      - name: Прогон
+        run: bash tools/smoke/compose_smoke.sh
+      - name: Артефакты
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: compose-smoke-logs
+          path: |
+            artifacts/compose/**
+          if-no-files-found: ignore
+
+  # 5. restore-smoke: бэкап и восстановление на малом сиде
+  restore-smoke:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v5
+      - name: Прогон
+        run: bash tools/smoke/restore_smoke.sh
+      - name: Артефакты
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: restore-smoke-logs
+          path: |
+            artifacts/restore/**
+          if-no-files-found: ignore

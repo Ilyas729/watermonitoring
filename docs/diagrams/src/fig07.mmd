@@ -1,0 +1,18 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  subgraph schema_rp["СХЕМА reports (роль reports_app; воркер — reports_worker)"]
+    JOBS("jobs<br/>kind pdf_station_daily | pdf_station_period |<br/>pdf_org_summary | pdf_gaps | xlsx_series,<br/>params + params_hash,<br/>частичный UNIQUE (org, kind, hash)<br/>WHERE status IN (queued, running)<br/>— идемпотентность создания,<br/>file_path/size, duration_ms")
+    style JOBS fill:#E9EEF3,stroke:#4C6EF5,stroke-width:2px
+    RALOG("audit_log<br/>report.create / report.download")
+  end
+  subgraph defs["SECURITY DEFINER"]
+    CLAIM("claim_job(worker)<br/>FOR UPDATE SKIP LOCKED")
+    FINISH("finish_job(status, file, ms)")
+  end
+  subgraph flow["Данные воркера (§10)"]
+    F("series / gaps / completeness /<br/>qc-counters / corrections /<br/>events / rules — пер-станционно,<br/>include_sandbox (§6)")
+  end
+  JOBS --> CLAIM
+  CLAIM --> FINISH
+  CLAIM -. "internal REST" .-> F
+  F --> RALOG

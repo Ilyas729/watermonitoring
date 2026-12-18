@@ -1,0 +1,181 @@
+# ГидроМонитор — полный стек.
+#
+# Базовый профиль (6 контейнеров): postgres + шлюз + 4 сервиса
+# (orgs, equipment, telemetry, reports — ТЗ п.1/A1).
+#   docker compose up -d
+# Профили:
+#   --profile dev           + Mailpit (почта, http://localhost:8025)
+#   --profile observability + Prometheus (:9090) и Grafana (:3000)
+#   --profile edge          + TLS на шлюзе (:8443, см. deploy/tls/gen-cert.sh)
+#
+# Внимание: healthcheck контейнеров бьёт в /health (liveness), НЕ в /ready —
+# просадка БД не переводит сервисы в unhealthy (BASELINE §11).
+
+name: gidromonitor
+
+x-app-env: &app-env
+  ORGS_DATABASE_URL: postgresql+psycopg://orgs_app:orgs-compose@postgres:5432/platform
+  EQUIPMENT_DATABASE_URL: postgresql+psycopg://equipment_app:equipment-compose@postgres:5432/platform
+  TELEMETRY_DATABASE_URL: postgresql+psycopg://telemetry_app:telemetry-compose@postgres:5432/platform
+  REPORTS_DATABASE_URL: postgresql+psycopg://reports_app:reports-compose@postgres:5432/platform
+  REPORTS_WORKER_DATABASE_URL: postgresql+psycopg://reports_worker:reports-worker-compose@postgres:5432/platform
+  MIGRATE_DATABASE_URL: postgresql+psycopg://platform_owner:own-compose@postgres:5432/platform
+  DATABASE_ADMIN_URL: postgresql+psycopg://postgres:postgres@postgres:5432/postgres
+  INTERNAL_TOKEN: dev-internal-token
+  ORGS_INTERNAL_URL: http://orgs:8000
+  EQUIPMENT_INTERNAL_URL: http://equipment:8001
+  TELEMETRY_INTERNAL_URL: http://telemetry:8002
+  EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-console}
+  EMAIL_FROM: "ГидроМонитор <no-reply@gidromonitor.local>"
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  PORTAL_BASE_URL: ${PORTAL_BASE_URL:-http://localhost:8080}
+  REPORTS_WORKER_ENABLED: 1
+
+services:
+  postgres:
+    image: postgres:16.16        # точный минор закреплён (J-5 журнала §22)
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  orgs:
+    build: { context: .., dockerfile: Dockerfile }
+    command: uvicorn services.orgs.app:app --host 0.0.0.0 --port 8000
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  equipment:
+    build: { context: .., dockerfile: Dockerfile }
+    command: uvicorn services.equipment.app:app --host 0.0.0.0 --port 8001
+    environment: *app-env
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  telemetry:
+    build: { context: .., dockerfile: Dockerfile }
+    command: uvicorn services.telemetry.app:app --host 0.0.0.0 --port 8002
+    environment: *app-env
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  reports:
+    build: { context: .., dockerfile: Dockerfile }
+    command: uvicorn services.reports.app:app --host 0.0.0.0 --port 8003
+    environment: *app-env
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  gateway:
+    build: { context: .., dockerfile: deploy/gateway/Dockerfile }
+    ports:
+      - "8080:80"
+    depends_on:
+      orgs:
+        condition: service_healthy
+      equipment:
+        condition: service_healthy
+      telemetry:
+        condition: service_healthy
+      reports:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/gz/health/orgs >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ---------- Профиль dev: почта ----------
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    profiles: ["dev"]
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  # ---------- Профиль observability: метрики ----------
+  prometheus:
+    image: prom/prometheus:v2.53.3
+    profiles: ["observability"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+
+  # ---------- Профиль edge: TLS на шлюзе ----------
+  gateway-tls:
+    build: { context: .., dockerfile: deploy/gateway/Dockerfile }
+    profiles: ["edge"]
+    volumes:
+      - ./gateway/nginx-tls.conf:/etc/nginx/conf.d/tls.conf:ro
+      - ./tls/certs:/etc/nginx/certs:ro
+    ports:
+      - "8443:8443"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  pgdata:

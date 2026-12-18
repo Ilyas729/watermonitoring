@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block meta %}<div>Период: {{ t_from }} — {{ t_to }}</div>{% endblock %}
+{% block content %}
+
+<table>
+    <tr><th>Организация</th><th>Тариф</th><th class="num">Станций</th><th class="num">Активных</th><th class="num">Точек за период</th></tr>
+    <tr>
+        <td>{{ org_name }}</td>
+        <td>{{ org_tariff }}</td>
+        <td class="num">{{ stations_total }}</td>
+        <td class="num">{{ stations_active }}</td>
+        <td class="num">{{ points_total }}</td>
+    </tr>
+</table>
+
+<h2>Станции и полнота приёма</h2>
+<table>
+    <tr><th>Станция</th><th>Код</th><th>Статус</th><th>Параметры</th><th class="num">Полнота (средняя)</th><th class="num">Точек</th><th class="num">Пропусков</th></tr>
+    {% for row in rows %}
+    <tr>
+        <td>{{ row.name }}</td>
+        <td>{{ row.code }}</td>
+        <td>{{ row.status }}</td>
+        <td class="num">{{ row.params_n }}</td>
+        <td class="num">{{ '%.3f'|format(row.avg_completeness) }}</td>
+        <td class="num">{{ row.received }}</td>
+        <td class="num">{{ row.gaps_n }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h2>Замечания по полноте</h2>
+{% if weak|length == 0 %}
+<p>Все станции в норме (полнота ≥ 0.95).</p>
+{% else %}
+<table>
+    <tr><th>Станция</th><th>Параметр</th><th class="num">Полнота</th><th class="num">Ожидалось</th><th class="num">Принято</th></tr>
+    {% for w in weak %}
+    <tr class="warn">
+        <td>{{ w.name }}</td><td>{{ w.code }}</td>
+        <td class="num">{{ '%.3f'|format(w.completeness) }}</td>
+        <td class="num">{{ w.expected }}</td><td class="num">{{ w.received }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+<p class="muted">Полнота считается по активному окну станции (created_at / disabled_at) — BASELINE §16.</p>
+
+{% endblock %}

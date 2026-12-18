@@ -1,0 +1,36 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  NET["Сеть deploy_default<br/>(bridge)"]
+  style NET fill:#F5F7FA,stroke:#CBD5E1
+  subgraph stack["docker compose (профиль full: 6 контейнеров)"]
+    GW["nginx-шлюз<br/>80:80 · 8443:8443 (профиль edge, TLS)<br/>volume: портал dist + tls/certs"]
+    ORGS["orgs<br/>(внутр. 8000)"]
+    EQ["equipment<br/>(внутр. 8001)"]
+    TL["telemetry<br/>(внутр. 8002)"]
+    RP["reports<br/>(внутр. 8003)<br/>volume: var/reports"]
+    PGX[("postgres:16.16<br/>5432:5432<br/>volume: pgdata<br/>initdb: 01-roles.sql")]
+  end
+  subgraph obs["Профиль observability"]
+    PROM["prometheus<br/>9090:9090<br/>scrape: 4 × /metrics"]
+    GRAF["grafana<br/>3000:3000<br/>provisioning: дашборд платформы"]
+  end
+  subgraph devp["Профиль dev"]
+    MAIL["mailpit<br/>8025:8025 · 1025"]
+  end
+  GW --> ORGS
+  GW --> EQ
+  GW --> TL
+  GW --> RP
+  ORGS --> PGX
+  EQ --> PGX
+  TL --> PGX
+  RP --> PGX
+  PROM -.-> ORGS
+  PROM -.-> EQ
+  PROM -.-> TL
+  PROM -.-> RP
+  GRAF --> PROM
+  MAIL -. smtp .-> ORGS
+  stack --> NET
+  obs --> NET
+  devp --> NET

@@ -1,0 +1,20 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  subgraph schema_tl["СХЕМА telemetry (роль telemetry_app, RLS)"]
+    PTS("points<br/>PK (parameter_id, ts) — идемпотентный upsert,<br/>quality g|s, source device|sandbox (0007),<br/>агрегаты: quality='g' AND source='device'")
+    style PTS fill:#E9EEF3,stroke:#4C6EF5,stroke-width:2px
+    IB("intake_batches<br/>учёт квоты: new_points —<br/>дубликаты квоту не расходуют")
+    NP("normative_profiles<br/>normative_values<br/>питьевой профиль: pH 6–9, мутность ≤ 2,6 —<br/>СанПиН 1.2.3685-21 (норматив);<br/>O₂ ≥ 6,0, EC — экспертные")
+    TR("threshold_rules<br/>UNIQUE(station, param), op between|lte|gte,<br/>duration, гистерезис 5 %, close_delay")
+    TE("threshold_events<br/>снимок: сторона, пороги, экстремумы,<br/>квитирование; rule_id → SET NULL")
+    RS("rule_state<br/>состояние между пачками:<br/>переживает рестарт, границу пачки")
+    TLAL("audit_log<br/>value.correct с ключом точки")
+    OSTAT("operator_stats<br/>SECURITY DEFINER — панель оператора")
+    style OSTAT fill:#FFF7ED,stroke:#D97706
+  end
+  PTS --> IB
+  TR --> TE
+  RS --> TE
+  TLAL -. "столбец «Статус» XLSX<br/>GET /internal/corrections" .-> PTS
+  OSTAT --> PTS
+  NP -- "предзаполнение мастера" --> TR

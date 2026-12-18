@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv-*/
+.venv-repo/
+.venv-work/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Окружение и секреты (ревизия 5, A2): .env и все .env.* кроме шаблона
+.env
+.env.*
+!.env.example
+secrets/
+var/
+*.pem
+*.key
+*.dump
+
+# Артефакты прогонов (smoke, локальные логи)
+artifacts/
+*.log
+
+# Портал
+portal/node_modules/
+portal/dist/
+*.tsbuildinfo
+
+# Системное
+.DS_Store

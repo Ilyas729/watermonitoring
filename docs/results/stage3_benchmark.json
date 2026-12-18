@@ -1,0 +1,141 @@
+{
+  "schema": "stage3-benchmark/2",
+  "meta": {
+    "pg_version": "PostgreSQL 16.2 on x86_64-pc-linux-gnu",
+    "pg_full_version": "PostgreSQL 16.2 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 10.2.1 20210130 (Red Hat 10.2.1-11), 64-bit",
+    "points_rows": 8019253,
+    "points_table_size": "3229 MB",
+    "pinned_image": "postgres:16.16",
+    "host": {
+      "cpu": "2 vCPU",
+      "generated_at": "2026-12-18T21:05:35.658284+00:00"
+    }
+  },
+  "b1_per_station_cycle": {
+    "description": "Пер-станционный цикл выборки (24 ч, 5 параметров, лимит 2000 точек/параметр)",
+    "stations": 20,
+    "per_station_cycle_ms": [
+      120.6,
+      94.4,
+      90.2,
+      90.7,
+      141.9,
+      90.6,
+      88.9,
+      89.5,
+      89.6,
+      89.2,
+      91.8,
+      95.2,
+      143.9,
+      94.8,
+      93.0,
+      93.4,
+      92.1,
+      94.5,
+      92.6,
+      93.6
+    ],
+    "per_station_query_ms": [
+      29.4,
+      30.0,
+      28.4,
+      29.4,
+      28.7,
+      29.3,
+      29.0,
+      28.9,
+      28.4,
+      29.1,
+      28.3,
+      29.2,
+      30.4,
+      29.0,
+      29.4,
+      29.0,
+      41.6,
+      29.2,
+      29.5,
+      29.9
+    ],
+    "total_cycle_ms": 1970.2,
+    "sum_query_ms": 595.9,
+    "overhead_ms": 1374.3,
+    "overhead_per_station_ms": 68.7,
+    "note": "overhead = HTTP-цикл минус SQL: сериализация, HTTP, пул соединений"
+  },
+  "b2_rls_overhead": {
+    "description": "Накладные расходы RLS: бакетированная выборка ряда (реальная нагрузка) от telemetry_app (RLS) против platform_owner (без RLS); контекст устанавливается один раз на соединение, есть прогрев",
+    "iterations": 20,
+    "with_rls_ms_median": 20.5,
+    "without_rls_ms_median": 18.1,
+    "overhead_ratio": 1.1314,
+    "overhead_percent": 13.14,
+    "per_station_ms_with_rls": 4.1
+  },
+  "b3_series_latency_and_degradation": {
+    "description": "Выборка ряда за 24 ч (бакеты 60 с) до и после роста таблицы на +45 %",
+    "target_ms": 500,
+    "before": {
+      "points_rows": 8019253,
+      "p50_ms": 10.2,
+      "p95_ms": 16.0
+    },
+    "after": {
+      "points_rows": 11627913,
+      "growth_percent": 45.0,
+      "p50_ms": 10.3,
+      "p95_ms": 10.7
+    },
+    "degradation_p95_percent": -33.1,
+    "verdict": "OK: p95 < 500 мс"
+  },
+  "b13a_aggregation": {
+    "description": "Агрегационный замер: синтетика Pro-организации, 30 суток, суточные бакеты по всем параметрам (parameter_id; маппинг на станции — equipment)",
+    "rows_in_window": 7500000,
+    "result_rows": 3100,
+    "duration_ms": 4057.1,
+    "explain_analyze": "Sort  (cost=1480020.70..1482945.61 rows=1169963 width=56) (actual time=4860.113..4860.244 rows=3100 loops=1)\n  Sort Key: parameter_id, (date_trunc('day'::text, ts))\n  Sort Method: quicksort  Memory: 339kB\n  Buffers: shared hit=8391 read=206521\n  ->  HashAggregate  (cost=1159225.11..1282117.95 rows=1169963 width=56) (actual time=4858.029..4859.103 rows=3100 loops=1)\n        Group Key: parameter_id, date_trunc('day'::text, ts)\n        Planned Partitions: 32  Batches: 1  Memory Usage: 1553kB\n        Buffers: shared hit=8391 read=206521\n        ->  Result  (cost=0.01..468172.42 rows=7705117 width=32) (actual time=0.048..3514.013 rows=7488701 loops=1)\n              One-Time Filter: ((NULLIF(current_setting('app.org_id'::text, true), ''::text))::uuid = 'c91c9635-3574-40e0-94c8-7937e34ee23a'::uuid)\n              Buffers: shared hit=8391 read=206521\n              ->  Seq Scan on points p  (cost=0.01..448909.63 rows=7705117 width=32) (actual time=0.041..2243.340 rows=7488701 loops=1)\n                    Filter: ((org_id = 'c91c9635-3574-40e0-94c8-7937e34ee23a'::uuid) AND (ts > (now() - '30 days'::interval)))\n                    Rows Removed by Filter: 4139212\n                    Buffers: shared hit=8391 read=206521\nPlanning Time: 0.174 ms\nExecution Time: 4860.577 ms"
+  },
+  "b13b_intake_load": {
+    "description": "Нагрузочный прогон приёма: 1000 станций, короткое окно (10 мин), 60 точек на запрос; на каждой станции 3 пороговых правила — доменное ядро оценивает их в транзакции приёма (ревизия 5, свежий протокол)",
+    "stations": 1000,
+    "rules_per_station": 3,
+    "points_sent": 60000,
+    "concurrency": 8,
+    "wall_seconds": 26.72,
+    "throughput_points_per_s": 2245.6,
+    "latency_avg_ms": 213.2,
+    "latency_p50_ms": 201.3,
+    "latency_p95_ms": 328.8,
+    "latency_p99_ms": 394.3,
+    "errors": 0
+  },
+  "b14_free_quota_wall": {
+    "description": "План free против pro (§6): приём одной станции до суточной квоты сообщений — стена 429 с Retry-After; pro (B13b) квоту не встречает",
+    "plan": "free",
+    "messages_limit": 10000,
+    "batches_sent": 56,
+    "points_accepted": 9900,
+    "wall_seconds": 0.93,
+    "throughput_until_wall_points_per_s": 10611.7,
+    "first_429": {
+      "status": 429,
+      "retry_after": "10469"
+    },
+    "stopped_reason": "429 quota_messages"
+  },
+  "explain_plans": {
+    "series_24h_count": "Aggregate  (cost=6385.01..6385.02 rows=1 width=8) (actual time=1.125..1.126 rows=1 loops=1)\n  Buffers: shared hit=45\n  ->  Bitmap Heap Scan on points  (cost=117.82..6381.03 rows=1592 width=0) (actual time=0.147..1.020 rows=2389 loops=1)\n        Recheck Cond: ((parameter_id = 'f2303d26-e078-43b8-ae10-048c2b198bee'::uuid) AND (ts >= '2026-12-17 21:03:57.020249+00'::timestamp with time zone) AND (ts < '2026-12-18 21:03:57.020249+00'::timestamp with time zone))\n        Filter: (org_id = (NULLIF(current_setting('app.org_id'::text, true), ''::text))::uuid)\n        Heap Blocks: exact=29\n        Buffers: shared hit=45\n        ->  Bitmap Index Scan on points_pkey  (cost=0.00..117.42 rows=1669 width=0) (actual time=0.136..0.136 rows=2389 loops=1)\n              Index Cond: ((parameter_id = 'f2303d26-e078-43b8-ae10-048c2b198bee'::uuid) AND (ts >= '2026-12-17 21:03:57.020249+00'::timestamp with time zone) AND (ts < '2026-12-18 21:03:57.020249+00'::timestamp with time zone))\n              Buffers: shared hit=16\nPlanning:\n  Buffers: shared hit=166\nPlanning Time: 0.505 ms\nExecution Time: 1.169 ms",
+    "daily_aggregation": "Sort  (cost=1480020.70..1482945.61 rows=1169963 width=56) (actual time=4860.113..4860.244 rows=3100 loops=1)\n  Sort Key: parameter_id, (date_trunc('day'::text, ts))\n  Sort Method: quicksort  Memory: 339kB\n  Buffers: shared hit=8391 read=206521\n  ->  HashAggregate  (cost=1159225.11..1282117.95 rows=1169963 width=56) (actual time=4858.029..4859.103 rows=3100 loops=1)\n        Group Key: parameter_id, date_trunc('day'::text, ts)\n        Planned Partitions: 32  Batches: 1  Memory Usage: 1553kB\n        Buffers: shared hit=8391 read=206521\n        ->  Result  (cost=0.01..468172.42 rows=7705117 width=32) (actual time=0.048..3514.013 rows=7488701 loops=1)\n              One-Time Filter: ((NULLIF(current_setting('app.org_id'::text, true), ''::text))::uuid = 'c91c9635-3574-40e0-94c8-7937e34ee23a'::uuid)\n              Buffers: shared hit=8391 read=206521\n              ->  Seq Scan on points p  (cost=0.01..448909.63 rows=7705117 width=32) (actual time=0.041..2243.340 rows=7488701 loops=1)\n                    Filter: ((org_id = 'c91c9635-3574-40e0-94c8-7937e34ee23a'::uuid) AND (ts > (now() - '30 days'::interval)))\n                    Rows Removed by Filter: 4139212\n                    Buffers: shared hit=8391 read=206521\nPlanning Time: 0.174 ms\nExecution Time: 4860.577 ms",
+    "gaps_window": "WindowAgg  (cost=6465.69..6493.55 rows=1592 width=16) (actual time=1.137..2.014 rows=2389 loops=1)\n  Buffers: shared hit=45\n  ->  Sort  (cost=6465.69..6469.67 rows=1592 width=8) (actual time=1.130..1.237 rows=2389 loops=1)\n        Sort Key: ts\n        Sort Method: quicksort  Memory: 97kB\n        Buffers: shared hit=45\n        ->  Bitmap Heap Scan on points  (cost=117.82..6381.03 rows=1592 width=8) (actual time=0.139..1.034 rows=2389 loops=1)\n              Recheck Cond: ((parameter_id = 'f2303d26-e078-43b8-ae10-048c2b198bee'::uuid) AND (ts >= '2026-12-17 21:03:57.020249+00'::timestamp with time zone) AND (ts < '2026-12-18 21:03:57.020249+00'::timestamp with time zone))\n              Filter: (org_id = (NULLIF(current_setting('app.org_id'::text, true), ''::text))::uuid)\n              Heap Blocks: exact=29\n              Buffers: shared hit=45\n              ->  Bitmap Index Scan on points_pkey  (cost=0.00..117.42 rows=1669 width=0) (actual time=0.130..0.130 rows=2389 loops=1)\n                    Index Cond: ((parameter_id = 'f2303d26-e078-43b8-ae10-048c2b198bee'::uuid) AND (ts >= '2026-12-17 21:03:57.020249+00'::timestamp with time zone) AND (ts < '2026-12-18 21:03:57.020249+00'::timestamp with time zone))\n                    Buffers: shared hit=16\nPlanning Time: 0.157 ms\nExecution Time: 2.112 ms",
+    "intake_upsert": "Insert on points  (cost=0.00..0.01 rows=0 width=0) (actual time=0.128..0.128 rows=0 loops=1)\n  Conflict Resolution: UPDATE\n  Conflict Arbiter Indexes: points_pkey\n  Tuples Inserted: 1\n  Conflicting Tuples: 0\n  Buffers: shared hit=23 read=3 dirtied=3\n  ->  Result  (cost=0.00..0.01 rows=1 width=88) (actual time=0.001..0.001 rows=1 loops=1)\nPlanning Time: 0.047 ms\nTrigger for constraint points_parameter_id_fkey: time=0.296 calls=1\nExecution Time: 0.440 ms"
+  },
+  "notes": [
+    "Лимит точек: 2000 НА ПАРАМЕТР (J-4); при превышении — серверная агрегация в бакеты.",
+    "Накладные расходы RLS считаются как отношение медиан with/without (J-3).",
+    "B13a и B13b — независимые утверждения: агрегация по большим данным и приём при высокой частоте станций (J-8).",
+    "Полнота 1.000 при нулевом ожидании помечается вырожденным случаем (BASELINE §16).",
+    "Ревизия 5 (свежий протокол): нагрузочные станции B13b несут 3 пороговых правила — оценка правил в транзакции приёма входит в замер; B14 — план free до квотной стены 429 (free против pro, §6)."
+  ]
+}

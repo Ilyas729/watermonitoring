@@ -1,0 +1,28 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  subgraph perorg["ЖУРНАЛ ОРГАНИЗАЦИИ (§22 п. 25)"]
+    A1["orgs.audit_log<br/>вход, switch-org, приглашения, план"]
+    A2["equipment.audit_log<br/>станции, ключи (выдача/ротация/отзыв),<br/>seed, retry правил"]
+    A3["telemetry.audit_log<br/>правила (CRUD), события (квитирование/закрытие),<br/>value.correct (ключ точки, старое/новое, причина)"]
+    A4["reports.audit_log<br/>report.create / report.download"]
+  end
+  subgraph props["Свойства"]
+    P1["append-only:<br/>UPDATE/DELETE отозваны"]
+    P2["запись — в ТОЙ ЖЕ транзакции,<br/>что и изменение"]
+    P3["X-Internal-Token не логируется"]
+  end
+  subgraph platform["ПЛАТФОРМЕННЫЙ СЛОЙ"]
+    B1["orgs.platform_audit<br/>вне RLS: только оператор платформы<br/>(вход, действия панели)"]
+    style B1 fill:#FFF7ED,stroke:#D97706
+  end
+  subgraph merge["Сводный журнал (orgs)"]
+    C1["GET /internal/audit каждого сервиса<br/>(X-Internal-Token + X-Org-Id)"]
+    C2["Экран «Журнал аудита»:<br/>фильтры действие/сущность/период,<br/>экспорт CSV"]
+  end
+  A1 --> C1
+  A2 --> C1
+  A3 --> C1
+  A4 --> C1
+  C1 --> C2
+  B1 -. "не входит в журналы организаций" .-> C1
+  perorg --> props

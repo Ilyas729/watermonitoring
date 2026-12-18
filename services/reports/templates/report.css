@@ -1,0 +1,77 @@
+/* Базовые стили PDF-отчётов (WeasyPrint, A4) */
+
+@page {
+    size: A4;
+    margin: 16mm 13mm 16mm 13mm;
+    @bottom-right {
+        content: "стр. " counter(page) " из " counter(pages);
+        font-size: 8pt;
+        color: #6b7280;
+    }
+    @bottom-left {
+        content: "ГидроМонитор";
+        font-size: 8pt;
+        color: #9ca3af;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+    font-size: 9.5pt;
+    color: #111827;
+    line-height: 1.45;
+}
+
+.doc-header {
+    border-bottom: 2.5pt solid #0b6fa4;
+    padding-bottom: 6pt;
+    margin-bottom: 12pt;
+}
+.brand {
+    font-size: 8pt;
+    letter-spacing: 2pt;
+    text-transform: uppercase;
+    color: #0b6fa4;
+    font-weight: bold;
+}
+.doc-title { font-size: 15pt; font-weight: bold; margin-top: 2pt; }
+.meta { margin-top: 4pt; font-size: 8.5pt; color: #4b5563; }
+.meta div { margin-top: 1pt; }
+
+h2 {
+    font-size: 11.5pt;
+    margin: 14pt 0 6pt 0;
+    border-left: 3pt solid #0b6fa4;
+    padding-left: 6pt;
+    page-break-after: avoid;
+}
+
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; }
+th, td { border: 0.5pt solid #d1d5db; padding: 3pt 6pt; font-size: 8.8pt; }
+th { background: #eef6fb; text-align: left; font-weight: bold; }
+tr { page-break-inside: avoid; }
+td.num, th.num { text-align: right; }
+
+.kpi-grid { width: 100%; margin: 8pt 0; }
+.kpi { border: 0.7pt solid #d1d5db; border-top: 2.5pt solid #0b6fa4; padding: 6pt 8pt; }
+.kpi .label { font-size: 7.5pt; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5pt; }
+.kpi .value { font-size: 13pt; font-weight: bold; margin-top: 1pt; }
+.kpi .note { font-size: 7.5pt; color: #6b7280; }
+
+.chart { margin: 4pt 0 8pt 0; }
+.chart img { width: 100%; }
+
+.bad { color: #b91c1c; font-weight: bold; }
+.ok { color: #047857; }
+.muted { color: #6b7280; font-size: 8pt; }
+.warn { background: #fef3c7; }
+
+.doc-footer {
+    margin-top: 14pt;
+    border-top: 0.5pt solid #e5e7eb;
+    padding-top: 4pt;
+    font-size: 7.5pt;
+    color: #9ca3af;
+}

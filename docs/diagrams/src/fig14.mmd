@@ -1,0 +1,11 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart LR
+  A("Логин orgs") --> B["JWT access:<br/>sub, org (активная),<br/>роль, oper, kid"]
+  B --> C{"Запрос в сервис"}
+  C --> D["Проверка подписи RS256<br/>(JWKS, кэш 5 мин)"]
+  D --> E["Principal: org_id из токена<br/>(не из параметров запроса!)"]
+  E --> F["set_config('app.org_id', :v, true)<br/>= SET LOCAL на транзакцию"]
+  F --> G["Политики RLS:<br/>USING/WITH CHECK<br/>org_id = NULLIF(current_setting('app.org_id', true), '')::uuid"]
+  G --> H["Изоляция: строки только своей<br/>организации; чужие id → 404<br/>(RLS пусто + проверка в БД)"]
+  H --> I["COMMIT → GUC сбрасывается<br/>(на переиспользованном соединении —<br/>пустая строка, не NULL — ловится тестом)"]
+  style F fill:#EFF6FF,stroke:#3B82F6

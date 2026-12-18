@@ -1,0 +1,28 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart TB
+  BROWSER("Браузер: SPA-портал<br/>React/Vite, порты 5173 dev / 80 compose")
+  GW("nginx-шлюз<br/>:80 / :8443 TLS<br/>/api/v1/* по сервисам,<br/>/internal наружу 403")
+  style GW fill:#EFF6FF,stroke:#3B82F6
+
+  ORGS("orgs :8000<br/>идентичность: аккаунты, организации,<br/>JWT RS256 + JWKS, refresh-семейства,<br/>план/квоты, сводный аудит")
+  EQ("equipment :8001<br/>станции, параметры, ключи устройств,<br/>ротация grace 72 ч, bulk-правила")
+  TL("telemetry :8002<br/>приём, правила и события §8,<br/>нормативы §9, ряды/полнота/QC, SSE, ретенция")
+  RP("reports :8003<br/>задания (SKIP LOCKED), воркер,<br/>PDF/XLSX-рендер, выдача файлов")
+  style TL fill:#E9EEF3,stroke:#4C6EF5,stroke-width:2px
+
+  PG[("PostgreSQL 16<br/>БД platform, 5 схем<br/>orgs · auth · equipment ·<br/>telemetry · reports")]
+  style PG fill:#F5F7FA,stroke:#CBD5E1
+
+  BROWSER --> GW
+  GW --> ORGS
+  GW --> EQ
+  GW --> TL
+  GW --> RP
+  ORGS <--> PG
+  EQ <--> PG
+  TL <--> PG
+  RP <--> PG
+  TL -. "внутренние вызовы<br/>X-Internal-Token + X-Org-Id" .-> EQ
+  RP -. "ряды/полнота/QC" .-> TL
+  EQ -. "правила §10.3 bulk" .-> TL
+  TL -. "квоты: org_brief" .-> ORGS

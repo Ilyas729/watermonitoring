@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block meta %}<div>Станция: <b>{{ station.name }}</b> (код {{ station.code }}) · Период: {{ t_from }} — {{ t_to }}</div>{% endblock %}
+{% block content %}
+
+<div class="kpi-grid">
+    <div class="kpi">
+        <div class="label">Пропусков обнаружено</div>
+        <div class="value">{{ total_gaps }}</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Суммарная длительность</div>
+        <div class="value">{{ total_duration_h }} ч</div>
+    </div>
+    <div class="kpi">
+        <div class="label">Оценка потери точек</div>
+        <div class="value">{{ total_missing }}</div>
+    </div>
+</div>
+
+{% if total_gaps == 0 %}
+<p>Пропусков не обнаружено (порог 1.5 x ожидаемый интервал опроса).</p>
+{% else %}
+<h2>График длительностей пропусков (топ-15)</h2>
+<div class="chart">
+    <img src="{{ chart }}">
+</div>
+
+<h2>Перечень пропусков по параметрам</h2>
+{% for item in items %}
+<h2>{{ item.code }} ({{ item.unit }})</h2>
+{% if item.gaps|length == 0 %}
+<p class="muted">Пропусков нет.</p>
+{% else %}
+<table>
+    <tr><th>Начало</th><th>Конец</th><th class="num">Длительность, мин</th><th class="num">Оценка потери, точек</th></tr>
+    {% for gap in item.gaps %}
+    <tr class="{% if gap.severe %}warn{% endif %}">
+        <td>{{ gap.from }}</td><td>{{ gap.to }}</td>
+        <td class="num">{{ gap.duration_min }}</td><td class="num">{{ gap.missing_est }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+{% endfor %}
+{% endif %}
+
+<p class="muted">Границы окна не считаются пропуском; покрытие окна оценивает полнота приёма (BASELINE §16).</p>
+
+{% endblock %}

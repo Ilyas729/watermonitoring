@@ -1,0 +1,30 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+sequenceDiagram
+  autonumber
+  participant U as Пользователь (operator+)
+  participant R as reports :8003
+  participant Q as reports.jobs
+  participant W as Воркер (reports_worker)
+  participant T as telemetry :8002
+  participant S as var/reports (файлы)
+  U->>R: POST /api/v1/reports (kind, params)
+  R->>Q: INSERT … ON CONFLICT (org, kind, params_hash)<br/>WHERE queued/running DO NOTHING
+  Note over Q: дубль активного задания не создаётся<br/>и квоту не расходует (§11)
+  R-->>U: 202 queued (обновление списка ≤ 15 с)
+  loop каждые ~2 с
+    W->>Q: claim_job(worker)<br/>FOR UPDATE SKIP LOCKED
+    Q-->>W: одно задание (status running)
+    W->>T: GET /internal/series · gaps · completeness ·<br/>qc-counters · corrections · events · rules<br/>(include_sandbox — из формы, §6)
+    T-->>W: агрегаты на чтении пер-станционно
+    W->>W: рендер: matplotlib Agg (пунктир норматива,<br/>axvspan эпизодов) / openpyxl<br/>(листы «Часовые агрегаты» + «Статус»,<br/>«Превышения», «Полнота» + QC)
+    W->>S: файл org/{job}.{pdf|xlsx|html}
+    W->>Q: finish_job(done, file, size, duration_ms)
+  end
+  U->>R: GET /api/v1/reports/{id}/download
+  R->>Q: org_id проверяется в БД до открытия файла
+  alt чужой id
+    R-->>U: 404
+  else свой
+    R->>S: чтение файла
+    R-->>U: 200 + Content-Disposition
+  end

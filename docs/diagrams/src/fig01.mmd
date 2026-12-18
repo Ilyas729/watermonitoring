@@ -1,0 +1,38 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'DejaVu Sans','fontSize':'16px','primaryColor':'#E9EEF3','primaryBorderColor':'#4C6EF5','primaryTextColor':'#243447','lineColor':'#64748B','clusterBkg':'#F5F7FA','clusterBorder':'#CBD5E1','actorBkg':'#EFF6FF','actorBorder':'#3B82F6','actorTextColor':'#1F2937','noteBkgColor':'#FFF7ED','noteBorderColor':'#D97706'}, 'flowchart':{'nodeSpacing':60,'rankSpacing':70,'curve':'basis'},'sequence':{'actorMargin':60,'width':200,'height':50,'boxMargin':12,'messageMargin':44,'noteMargin':12}}}}%%
+flowchart LR
+  subgraph actors["Акторы"]
+    W("Владелец организации")
+    OP("Оператор организации")
+    V("Наблюдатель (viewer)")
+    PO("Оператор платформы")
+    DEV("Станция / имитатор")
+  end
+  subgraph uc["Варианты использования системы"]
+    UC1["Регистрация организации<br/>и приглашения"]
+    UC2["Управление станциями и ключами<br/>(мастер, ротация с grace 72 ч)"]
+    style UC2 fill:#EFF6FF
+    UC3["Просмотр телеметрии:<br/>ряды, полнота, пропуски, SSE"]
+    UC4["Пороговые правила и события:<br/>CRUD, квитирование, закрытие"]
+    UC5["Коррекция принятого значения<br/>(оператор+, причина обязательна)"]
+    UC6["Отчёты PDF/XLSX<br/>(4 шаблона + экспорт рядов)"]
+    UC7["Песочница приёма<br/>(тестовые пакеты, §6)"]
+    UC8["Журнал аудита с фильтрами<br/>и экспортом CSV"]
+    UC9["Отправка телеметрии<br/>POST /api/v1/ingest"]
+    UC10["Панель оператора платформы<br/>(сводка по организациям)"]
+    UC11["План и потребление<br/>(квоты, смена плана)"]
+  end
+  W --> UC1
+  W --> UC2
+  W --> UC11
+  OP --> UC2
+  OP --> UC4
+  OP --> UC5
+  OP --> UC6
+  OP --> UC7
+  V --> UC3
+  V --> UC6
+  OP --> UC8
+  W --> UC8
+  DEV --> UC9
+  PO --> UC10
+  PO --> UC8
